@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=0.8, user-scalable=no, viewport-fit=cover">
+    <title>mObywatel</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: "Roboto", Arial, sans-serif;
+        }
+
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            min-height: 100dvh;
+            overflow: hidden;
+            background: #101318;
+            color: #ffffff;
+        }
+
+        body::after {
+            content: "DEMO";
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top));
+            right: max(14px, env(safe-area-inset-right));
+            z-index: 50;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(0, 122, 255, 0.92);
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            pointer-events: none;
+        }
+
+        .scan_stage {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            grid-template-rows: 88px 1fr 210px;
+            background: #101318;
+        }
+
+        .scan_top {
+            position: relative;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: max(18px, env(safe-area-inset-top)) 22px 0;
+        }
+
+        .plain_button {
+            border: 0;
+            padding: 0;
+            background: transparent;
+            color: #4ba4fe;
+            font-size: 19px;
+            font-weight: 500;
+        }
+
+        .scan_title {
+            margin: 0;
+            color: #ffffff;
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        .help_button {
+            width: 38px;
+            height: 38px;
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            color: #ffffff;
+            background: transparent;
+            font-size: 22px;
+            font-weight: 600;
+            line-height: 1;
+        }
+
+        .camera_wrap {
+            position: relative;
+            margin: 6px 24px 0;
+            overflow: hidden;
+            border-radius: 24px;
+            background: #05070b;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: cover;
+            background: #05070b;
+        }
+
+        .scan_frame {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: min(68vw, 270px);
+            aspect-ratio: 1;
+            transform: translate(-50%, -50%);
+            border: 3px solid rgba(255, 255, 255, 0.95);
+            border-radius: 28px;
+            box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.28);
+            pointer-events: none;
+        }
+
+        .scan_hint {
+            position: absolute;
+            left: 18px;
+            right: 18px;
+            bottom: 18px;
+            margin: 0;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 16px;
+            line-height: 1.35;
+            text-align: center;
+        }
+
+        .scan_bottom {
+            position: relative;
+            z-index: 4;
+            padding: 22px 24px max(26px, env(safe-area-inset-bottom));
+        }
+
+        .manual_panel {
+            display: grid;
+            grid-template-columns: 1fr max-content;
+            gap: 10px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .manual_input {
+            min-width: 0;
+            height: 50px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 14px;
+            padding: 0 14px;
+            color: #ffffff;
+            background: #1f2328;
+            font-size: 17px;
+            outline: none;
+        }
+
+        .primary_button {
+            height: 50px;
+            border: 0;
+            border-radius: 14px;
+            padding: 0 18px;
+            color: #001f43;
+            background: #2db8ff;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .status_text {
+            min-height: 20px;
+            margin: 12px 0 0;
+            color: #b8c1cf;
+            font-size: 15px;
+            text-align: center;
+        }
+
+        .loading_overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: none;
+            place-items: center;
+            background: #101318;
+        }
+
+        .loading_overlay.active {
+            display: grid;
+        }
+
+        .spinner {
+            width: 62px;
+            height: 62px;
+            border: 6px solid rgba(0, 122, 255, 0.22);
+            border-top-color: #0a84ff;
+            border-radius: 50%;
+            animation: spin 900ms linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <main class="scan_stage">
+        <header class="scan_top">
+            <button class="plain_button" type="button" id="backButton">Wróć</button>
+            <p class="scan_title">Zeskanuj kod QR</p>
+            <button class="help_button" type="button" aria-label="Pomoc">?</button>
+        </header>
+
+        <section class="camera_wrap">
+            <video id="camera" autoplay muted playsinline></video>
+            <div class="scan_frame" aria-hidden="true"></div>
+            <p class="scan_hint">Umieść kod QR w ramce</p>
+        </section>
+
+        <section class="scan_bottom">
+            <div class="manual_panel">
+                <input class="manual_input" id="codeInput" type="text" inputmode="text" placeholder="Kod QR">
+                <button class="primary_button" type="button" id="manualSubmit">Dalej</button>
+            </div>
+            <p class="status_text" id="scanStatus">Skanowanie uruchomi się po zgodzie na kamerę.</p>
+        </section>
+    </main>
+
+    <div class="loading_overlay" id="loadingOverlay" aria-hidden="true">
+        <div class="spinner"></div>
+    </div>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const video = document.getElementById("camera");
+        const loadingOverlay = document.getElementById("loadingOverlay");
+        const codeInput = document.getElementById("codeInput");
+        const statusText = document.getElementById("scanStatus");
+        let stream = null;
+        let detector = null;
+        let scanning = false;
+        let finished = false;
+
+        function withParams(file) {
+            const query = params.toString();
+            return file + (query ? "?" + query : "");
+        }
+
+        function closeCamera() {
+            if (!stream) return;
+            stream.getTracks().forEach((track) => track.stop());
+            stream = null;
+        }
+
+        function showLoadingThenError() {
+            if (finished) return;
+            finished = true;
+            closeCamera();
+            loadingOverlay.classList.add("active");
+            setTimeout(() => {
+                window.location.href = withParams("scanqr-error.html");
+            }, 650);
+        }
+
+        async function startCamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusText.textContent = "Kamera jest niedostępna. Wpisz kod ręcznie.";
+                return;
+            }
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: "environment" } },
+                    audio: false
+                });
+                video.srcObject = stream;
+                statusText.textContent = "Skanowanie kodu QR...";
+
+                if ("BarcodeDetector" in window) {
+                    detector = new BarcodeDetector({ formats: ["qr_code"] });
+                    scanning = true;
+                    requestAnimationFrame(scanFrame);
+                } else {
+                    statusText.textContent = "Automatyczne wykrywanie nie jest dostępne. Wpisz kod ręcznie.";
+                }
+            } catch (error) {
+                statusText.textContent = "Nie udało się uruchomić kamery. Wpisz kod ręcznie.";
+            }
+        }
+
+        async function scanFrame() {
+            if (!scanning || !detector || finished) return;
+            if (video.readyState >= 2) {
+                try {
+                    const codes = await detector.detect(video);
+                    if (codes && codes.length > 0) {
+                        showLoadingThenError();
+                        return;
+                    }
+                } catch (error) {
+                    scanning = false;
+                    statusText.textContent = "Nie udało się odczytać kodu. Wpisz kod ręcznie.";
+                    return;
+                }
+            }
+            requestAnimationFrame(scanFrame);
+        }
+
+        document.getElementById("backButton").addEventListener("click", () => {
+            closeCamera();
+            window.location.href = withParams("qr.html");
+        });
+
+        document.getElementById("manualSubmit").addEventListener("click", showLoadingThenError);
+        codeInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                showLoadingThenError();
+            }
+        });
+
+        window.addEventListener("pagehide", closeCamera);
+        startCamera();
+    </script>
+</body>
+</html>
